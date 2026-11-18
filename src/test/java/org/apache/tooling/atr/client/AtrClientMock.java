@@ -34,6 +34,8 @@ class AtrClientMock implements AtrClient {
 
     private final Logger logger = LoggerFactory.getLogger(AtrClientMock.class);
 
+    private final boolean gitHubOidc;
+
     public AtrClientMock(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
         Jwt jwtCacheValue = jwtCache.get();
         if (jwtCacheValue != null) {
@@ -44,6 +46,21 @@ class AtrClientMock implements AtrClient {
         }
 
         logger.info("[Mock ATR client] created base URL: {}, username: {}, pat: {}", baseUrl, username, pat);
+        this.gitHubOidc = false;
+    }
+
+    public AtrClientMock(URL baseUrl, GitHubOidc gitHubOidc, String sourceCommit) {
+        logger.info(
+                "[Mock ATR client] created base URL: {}, GitHub OIDC request URL: {}, source commit: {}",
+                baseUrl,
+                gitHubOidc.getRequestUrl(),
+                sourceCommit);
+        this.gitHubOidc = true;
+    }
+
+    @Override
+    public boolean isGitHubOidc() {
+        return gitHubOidc;
     }
 
     @Override

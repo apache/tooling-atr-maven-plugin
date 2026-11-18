@@ -40,4 +40,9 @@ public class AtrClientFactoryImpl implements AtrClientFactory {
     public AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
         return new AtrClientImpl(baseUrl, username, pat, jwtCache);
     }
+
+    @Override
+    public AtrClient createAtrClient(URL baseUrl, GitHubOidc gitHubOidc, String sourceCommit) {
+        return new AtrClientImpl(baseUrl, gitHubOidc, sourceCommit);
+    }
 }

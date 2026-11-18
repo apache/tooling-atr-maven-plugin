@@ -90,10 +90,15 @@ public class UploadMojo extends AbstractAtrMojo {
     @Override
     protected void atrExecute() throws MojoExecutionException, AtrClientException {
         Optional<String> commit = resolveSourceCommit();
-        AtrClient client = createAtrClient();
+        AtrClient client = createAtrClient(commit.orElse(null));
 
         if (commit.isPresent()) {
-            recordSourceCommit(client, commit.get());
+            if (client.isGitHubOidc()) {
+                // with GitHub OIDC the source commit is recorded by ATR with uploaded files
+                getLog().info("Source commit recorded in ATR with uploaded files: " + commit.get());
+            } else {
+                recordSourceCommit(client, commit.get());
+            }
         }
 
         if (dryRun) {

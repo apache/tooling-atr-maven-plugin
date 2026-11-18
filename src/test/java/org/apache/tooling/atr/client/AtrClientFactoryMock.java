@@ -51,4 +51,9 @@ class AtrClientFactoryMock implements AtrClientFactory {
     public AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
         return new AtrClientMock(baseUrl, username, pat, jwtCache);
     }
+
+    @Override
+    public AtrClient createAtrClient(URL baseUrl, GitHubOidc gitHubOidc, String sourceCommit) {
+        return new AtrClientMock(baseUrl, gitHubOidc, sourceCommit);
+    }
 }
