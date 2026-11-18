@@ -57,7 +57,19 @@ class AtrClientImpl implements AtrClient {
 
     private final AtomicReference<Jwt> jwtCache;
 
+    private final GitHubOidc gitHubOidc;
+
     private final ObjectMapper objectMapper;
+
+    /**
+     * The project the ATR JWT is issued for from the GitHub OIDC token.
+     */
+    private final String project;
+
+    /**
+     * The source commit given when the ATR JWT is issued from the GitHub OIDC token.
+     */
+    private final String sourceCommit;
 
     /**
      * Create a new ATR client.
@@ -70,11 +82,39 @@ class AtrClientImpl implements AtrClient {
         this.username = username;
         this.pat = pat;
         this.jwtCache = jwtCache;
+        this.gitHubOidc = null;
+        this.project = null;
+        this.sourceCommit = null;
         this.objectMapper = new ObjectMapper();
     }
 
     /**
-     * Create a JWT from the PAT, using cached JWT if available and not about to expire.
+     * Create a new ATR client authenticated with a GitHub OIDC token.
+     *
+     * @param baseUrl the base URL of the ATR server
+     * @param gitHubOidc the GitHub OIDC token request
+     * @param project the project the ATR JWT is issued for
+     * @param sourceCommit the source commit recorded by ATR with uploaded files, may be null
+     */
+    AtrClientImpl(URL baseUrl, GitHubOidc gitHubOidc, String project, String sourceCommit) {
+        this.baseUrl = baseUrl;
+        this.username = null;
+        this.pat = null;
+        // ATR JWT issued from the GitHub OIDC token is short-lived, so it is not shared across goals
+        this.jwtCache = new AtomicReference<>();
+        this.gitHubOidc = gitHubOidc;
+        this.project = project;
+        this.sourceCommit = sourceCommit;
+        this.objectMapper = new ObjectMapper();
+    }
+
+    @Override
+    public boolean isGitHubOidc() {
+        return gitHubOidc != null;
+    }
+
+    /**
+     * Create a JWT from the PAT or GitHub OIDC token, using cached JWT if not about to expire.
      *
      * @throws AtrClientException if JWT creation fails
      */
@@ -88,6 +128,19 @@ class AtrClientImpl implements AtrClient {
         // the JWT create request must not carry the previous JWT
         jwtCache.set(null);
 
+        if (gitHubOidc != null) {
+            createGitHubOidcJwt();
+        } else {
+            createPatJwt();
+        }
+    }
+
+    /**
+     * Create a JWT from the PAT.
+     *
+     * @throws AtrClientException if JWT creation fails
+     */
+    private void createPatJwt() throws AtrClientException {
         if (username == null || pat == null) {
             throw new AtrClientException(
                     "Missing ATR credentials: username (ASF user ID) and PAT (Personal Access Token) are required");
@@ -113,6 +166,55 @@ class AtrClientImpl implements AtrClient {
         } catch (IOException e) {
             throw new AtrClientException("Failed to create JWT from PAT", e);
         }
+    }
+
+    /**
+     * Exchange a GitHub OIDC token for a short-lived ATR JWT for the project.
+     *
+     * @throws AtrClientException if JWT creation fails
+     */
+    private void createGitHubOidcJwt() throws AtrClientException {
+        try {
+            // each GitHub OIDC token can be exchanged only once, so request a new one each time
+            String oidcToken = requestGitHubOidcToken();
+
+            PublisherJwtCreateRequest request =
+                    new PublisherJwtCreateRequest("github", oidcToken, project, sourceCommit);
+            PublisherJwtCreateResponse response =
+                    executePost("api/publisher/jwt/create", request, PublisherJwtCreateResponse.class);
+            logger.debug("JWT created successfully from GitHub OIDC token");
+
+            jwtCache.set(new Jwt(response.getJwt(), response.getExpires()));
+        } catch (IOException e) {
+            throw new AtrClientException("Failed to create JWT from GitHub OIDC token", e);
+        }
+    }
+
+    /**
+     * Request a GitHub OIDC token with the ATR server as audience.
+     *
+     * @return the GitHub OIDC token
+     */
+    private String requestGitHubOidcToken() throws IOException, AtrClientException {
+        String audience = new URL(baseUrl, "/").toString();
+        String requestUrl = gitHubOidc.getRequestUrl();
+        URL url = new URL(requestUrl + (requestUrl.contains("?") ? "&" : "?") + "audience=" + encode(audience));
+
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        conn.setRequestMethod("GET");
+        conn.setRequestProperty("Authorization", "Bearer " + gitHubOidc.getRequestToken());
+
+        int responseCode = conn.getResponseCode();
+        if (responseCode != HttpURLConnection.HTTP_OK) {
+            String errorResponse = readErrorResponse(conn.getErrorStream());
+            throw new AtrClientException(responseCode, errorResponse, "GET", url);
+        }
+
+        GitHubOidcTokenResponse response = objectMapper.readValue(conn.getInputStream(), GitHubOidcTokenResponse.class);
+        if (response.getValue() == null || response.getValue().isEmpty()) {
+            throw new AtrClientException("GitHub did not return an OIDC token");
+        }
+        return response.getValue();
     }
 
     @Override
