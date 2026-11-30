@@ -170,7 +170,7 @@ class AtrClientImplTest {
     }
 
     @Test
-    void setSourceCommitShouldSendCorrectPayload() throws Exception {
+    void recordSourceCommitShouldSendCorrectPayload() throws Exception {
         stubForJwtCreate();
 
         stubFor(post(urlEqualTo("/api/release/commit"))
@@ -183,7 +183,7 @@ class AtrClientImplTest {
                                 + "}}")));
 
         AtrClient.ReleaseInfo release =
-                atrClient.setSourceCommit("my-project", "2.0.0", "0123456789abcdef0123456789abcdef01234567");
+                atrClient.recordSourceCommit("my-project", "2.0.0", "0123456789abcdef0123456789abcdef01234567");
 
         assertNotNull(release);
         assertEquals("2.0.0", release.getVersion());
@@ -200,7 +200,7 @@ class AtrClientImplTest {
     }
 
     @Test
-    void setSourceCommitServerErrorShouldThrowException() {
+    void recordSourceCommitServerErrorShouldThrowException() {
         stubForJwtCreate();
 
         stubFor(post(urlEqualTo("/api/release/commit"))
@@ -209,7 +209,8 @@ class AtrClientImplTest {
 
         AtrClientException exception = assertThrows(
                 AtrClientException.class,
-                () -> atrClient.setSourceCommit("test-project", "1.0.0", "0123456789abcdef0123456789abcdef01234567"));
+                () -> atrClient.recordSourceCommit(
+                        "test-project", "1.0.0", "0123456789abcdef0123456789abcdef01234567"));
 
         assertTrue(exception.getMessage().contains("\"Invalid commit\""));
     }

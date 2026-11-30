@@ -75,8 +75,8 @@ class AtrClientMock implements AtrClient {
     }
 
     @Override
-    public ReleaseInfo setSourceCommit(String project, String version, String commit) {
-        logger.info("[Mock ATR client] setSourceCommit: {}, {}, {}", project, version, commit);
+    public ReleaseInfo recordSourceCommit(String project, String version, String commit) {
+        logger.info("[Mock ATR client] recordSourceCommit: {}, {}, {}", project, version, commit);
         ReleaseInfo releaseInfo = new ReleaseInfo();
         releaseInfo.setProjectName(project);
         releaseInfo.setVersion(version);

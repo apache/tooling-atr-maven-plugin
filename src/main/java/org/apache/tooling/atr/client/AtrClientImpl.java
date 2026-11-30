@@ -158,7 +158,7 @@ class AtrClientImpl implements AtrClient {
     }
 
     @Override
-    public ReleaseInfo setSourceCommit(String project, String version, String commit) throws AtrClientException {
+    public ReleaseInfo recordSourceCommit(String project, String version, String commit) throws AtrClientException {
         // Ensure we have a valid JWT
         ensureJwt();
 
