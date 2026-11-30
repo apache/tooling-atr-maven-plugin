@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -68,6 +69,16 @@ public class UploadMojo extends AbstractAtrMojo {
     @Parameter(property = "atr.directory")
     private String directory;
 
+    /**
+     * The source commit of the release to record in ATR, a full 40 character SHA-1 Git commit hash.
+     * <p>
+     * When set, it takes precedence over the source commit detected from the SCM working directory of the project.
+     *
+     * @since 1.0.0-beta-2
+     */
+    @Parameter(property = "atr.sourceCommit")
+    private String sourceCommit;
+
     private final ScmManager scmManager;
 
     @Inject
@@ -77,12 +88,12 @@ public class UploadMojo extends AbstractAtrMojo {
     }
 
     @Override
-    protected void atrExecute() throws AtrClientException {
-        Optional<String> sourceCommit = getSourceCommit();
+    protected void atrExecute() throws MojoExecutionException, AtrClientException {
+        Optional<String> commit = resolveSourceCommit();
         AtrClient client = createAtrClient();
 
-        if (sourceCommit.isPresent()) {
-            setSourceCommit(client, sourceCommit.get());
+        if (commit.isPresent()) {
+            recordSourceCommit(client, commit.get());
         }
 
         if (dryRun) {
@@ -102,13 +113,13 @@ public class UploadMojo extends AbstractAtrMojo {
      * @param client the ATR client to use
      * @param sourceCommit the source commit of the project
      */
-    private void setSourceCommit(AtrClient client, String sourceCommit) throws AtrClientException {
+    private void recordSourceCommit(AtrClient client, String sourceCommit) throws AtrClientException {
         if (dryRun) {
             getLog().info("DRY RUN: Would set source commit: " + sourceCommit);
             return;
         }
 
-        client.setSourceCommit(project, version, sourceCommit);
+        client.recordSourceCommit(project, version, sourceCommit);
         getLog().info("Source commit set in ATR: " + sourceCommit);
     }
 
@@ -138,12 +149,30 @@ public class UploadMojo extends AbstractAtrMojo {
     }
 
     /**
-     * Get the source commit (SCM revision) of the project base directory.
+     * Get the source commit to record in ATR: the configured one if set, otherwise the detected one.
+     *
+     * @return the source commit, or empty if it can not be determined
+     * @throws MojoExecutionException if the configured source commit is not a full Git commit hash
+     */
+    private Optional<String> resolveSourceCommit() throws MojoExecutionException {
+        if (sourceCommit != null && !sourceCommit.trim().isEmpty()) {
+            String commit = sourceCommit.trim();
+            if (!COMMIT_HASH_PATTERN.matcher(commit).matches()) {
+                throw new MojoExecutionException(
+                        "Configured source commit '" + commit + "' is not a 40 character Git commit hash");
+            }
+            return Optional.of(commit);
+        }
+        return detectSourceCommit();
+    }
+
+    /**
+     * Detect the source commit (SCM revision) of the project base directory.
      * Only a full SHA-1 Git commit hash is returned, as ATR does not accept other formats.
      *
      * @return the source commit, or empty if it can not be determined or is not a Git commit hash
      */
-    private Optional<String> getSourceCommit() {
+    private Optional<String> detectSourceCommit() {
         File basedir = getMavenProject().getBasedir();
         Optional<ScmRepository> repository = findScmRepository();
         if (!repository.isPresent()) {

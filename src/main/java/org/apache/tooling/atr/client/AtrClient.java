@@ -68,7 +68,7 @@ public interface AtrClient {
      * @return the release information
      * @throws AtrClientException if recording the source commit fails
      */
-    ReleaseInfo setSourceCommit(String project, String version, String commit) throws AtrClientException;
+    ReleaseInfo recordSourceCommit(String project, String version, String commit) throws AtrClientException;
 
     /**
      * Upload a file to ATR.
