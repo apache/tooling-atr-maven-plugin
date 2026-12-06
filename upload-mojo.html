@@ -158,11 +158,17 @@
 <td><code>1.0.0-alpha-1</code></td>
 <td>Skip plugin execution.<br /><strong>Default</strong>: <code>false</code><br /><strong>User Property</strong>: <code>atr.skip</code></td></tr>
 <tr class="b">
+<td><a href="#sourceCommit"><code>&lt;sourceCommit&gt;</code></a></td>
+<td><code>String</code></td>
+<td><code>1.0.0-beta-2</code></td>
+<td>The source commit of the release to record in ATR, a full 40 character SHA-1 Git commit hash.
+<p>When set, it takes precedence over the source commit detected from the SCM working directory of the project.</p><br /><strong>User Property</strong>: <code>atr.sourceCommit</code></td></tr>
+<tr class="a">
 <td><a href="#url"><code>&lt;url&gt;</code></a></td>
 <td><code>URL</code></td>
 <td><code>1.0.0-alpha-1</code></td>
 <td>The ATR server URL.<br /><strong>Default</strong>: <code>https://releases.apache.org/</code><br /><strong>User Property</strong>: <code>atr.url</code></td></tr>
-<tr class="a">
+<tr class="b">
 <td><a href="#version"><code>&lt;version&gt;</code></a></td>
 <td><code>String</code></td>
 <td><code>1.0.0-alpha-1</code></td>
@@ -221,7 +227,15 @@
 <li><strong>Since</strong>: <code>1.0.0-alpha-1</code></li>
 <li><strong>Required</strong>: <code>No</code></li>
 <li><strong>User Property</strong>: <code>atr.skip</code></li>
-<li><strong>Default</strong>: <code>false</code></li></ul><hr /></section><a id="url"></a><section><a id="a.3Curl.3E"></a>
+<li><strong>Default</strong>: <code>false</code></li></ul><hr /></section><a id="sourceCommit"></a><section><a id="a.3CsourceCommit.3E"></a>
+<h3>&lt;sourceCommit&gt;</h3>
+<div>The source commit of the release to record in ATR, a full 40 character SHA-1 Git commit hash.
+<p>When set, it takes precedence over the source commit detected from the SCM working directory of the project.</p></div>
+<ul>
+<li><strong>Type</strong>: <code>java.lang.String</code></li>
+<li><strong>Since</strong>: <code>1.0.0-beta-2</code></li>
+<li><strong>Required</strong>: <code>No</code></li>
+<li><strong>User Property</strong>: <code>atr.sourceCommit</code></li></ul><hr /></section><a id="url"></a><section><a id="a.3Curl.3E"></a>
 <h3>&lt;url&gt;</h3>
 <div>The ATR server URL.</div>
 <ul>
