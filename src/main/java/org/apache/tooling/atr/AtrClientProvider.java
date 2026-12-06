@@ -35,6 +35,7 @@ import org.apache.maven.settings.crypto.SettingsDecrypter;
 import org.apache.maven.settings.crypto.SettingsDecryptionResult;
 import org.apache.tooling.atr.client.AtrClient;
 import org.apache.tooling.atr.client.AtrClientFactory;
+import org.apache.tooling.atr.client.Jwt;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -83,7 +84,7 @@ class AtrClientProvider {
     AtrClient createAtrClient(URL baseUrl, String serverId) {
         MavenSession session = mavenSessionProvider.get();
         // retrieve the JWT from the session cache if it exists, otherwise create a new cache entry
-        AtomicReference<String> jwtCache = (AtomicReference<String>) session.getRepositorySession()
+        AtomicReference<Jwt> jwtCache = (AtomicReference<Jwt>) session.getRepositorySession()
                 .getData()
                 .computeIfAbsent(dataKey(baseUrl, serverId), AtomicReference::new);
         Server server = getServer(session, serverId);

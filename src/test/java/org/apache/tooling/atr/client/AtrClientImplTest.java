@@ -23,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
@@ -405,6 +406,50 @@ class AtrClientImplTest {
         // Verify that JWT was only created once and uploads were performed twice
         verify(1, postRequestedFor(urlEqualTo("/api/jwt/create")));
         verify(2, postRequestedFor(urlPathEqualTo("/api/release/store")));
+    }
+
+    @Test
+    void patJwtShouldExpireAfter30Minutes(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+        stubForJwtCreate();
+        stubForReleaseCreate();
+        AtomicReference<Jwt> jwtCache = new AtomicReference<>();
+        AtrClient client = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", jwtCache);
+
+        long before = Instant.now().getEpochSecond();
+        client.createRelease("test-project", "1.0.0");
+        long after = Instant.now().getEpochSecond();
+
+        assertEquals("test-jwt", jwtCache.get().getToken());
+        assertTrue(jwtCache.get().getExpires() >= before + 30 * 60);
+        assertTrue(jwtCache.get().getExpires() <= after + 30 * 60);
+    }
+
+    @Test
+    void expiredPatJwtShouldBeCreatedAgain(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+        stubForJwtCreate();
+        stubForReleaseCreate();
+        // JWT cached by a previous goal, about to expire
+        AtomicReference<Jwt> jwtCache =
+                new AtomicReference<>(new Jwt("old-jwt", Instant.now().getEpochSecond() + 10));
+        AtrClient client = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", jwtCache);
+
+        client.createRelease("test-project", "1.0.0");
+
+        verify(1, postRequestedFor(urlEqualTo("/api/jwt/create")).withoutHeader("Authorization"));
+        verify(
+                1,
+                postRequestedFor(urlEqualTo("/api/release/create"))
+                        .withHeader("Authorization", equalTo("Bearer test-jwt")));
+        assertEquals("test-jwt", jwtCache.get().getToken());
+    }
+
+    private void stubForReleaseCreate() {
+        stubFor(post(urlEqualTo("/api/release/create"))
+                .withHeader("Authorization", equalTo("Bearer test-jwt"))
+                .willReturn(aResponse()
+                        .withStatus(201)
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"release\":{\"version\":\"1.0.0\"}}")));
     }
 
     private void stubForJwtCreate() {
