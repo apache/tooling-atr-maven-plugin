@@ -425,6 +425,23 @@ class AtrClientImplTest {
     }
 
     @Test
+    void patJwtShouldUseExpiresFromAtr(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
+        long expires = Instant.now().getEpochSecond() + 10 * 60;
+        stubFor(post(urlEqualTo("/api/jwt/create"))
+                .willReturn(aResponse()
+                        .withHeader("Content-Type", "application/json")
+                        .withBody("{\"asfuid\":\"user\",\"jwt\":\"test-jwt\",\"expires\":" + expires + "}")));
+        stubForReleaseCreate();
+        AtomicReference<Jwt> jwtCache = new AtomicReference<>();
+        AtrClient client = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", jwtCache);
+
+        client.createRelease("test-project", "1.0.0");
+
+        assertEquals("test-jwt", jwtCache.get().getToken());
+        assertEquals(expires, jwtCache.get().getExpires());
+    }
+
+    @Test
     void expiredPatJwtShouldBeCreatedAgain(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
         stubForJwtCreate();
         stubForReleaseCreate();

@@ -42,7 +42,8 @@ import org.slf4j.LoggerFactory;
 class AtrClientImpl implements AtrClient {
 
     /**
-     * Validity of the JWT created from a PAT, as documented by ATR.
+     * Validity of the JWT created from a PAT, as documented by ATR,
+     * used when ATR does not return the expiry time.
      */
     private static final long PAT_JWT_TTL_SECONDS = 30 * 60;
 
@@ -102,6 +103,10 @@ class AtrClientImpl implements AtrClient {
             // Execute POST request
             JwtCreateResponse jwtCreateResponse = executePost("api/jwt/create", request, JwtCreateResponse.class);
             logger.debug("JWT created successfully");
+
+            if (jwtCreateResponse.getExpires() != null) {
+                expires = jwtCreateResponse.getExpires();
+            }
 
             // Cache JWT for reuse across goals
             jwtCache.set(new Jwt(jwtCreateResponse.getJwt(), expires));
