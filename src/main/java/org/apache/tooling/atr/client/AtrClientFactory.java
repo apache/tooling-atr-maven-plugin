@@ -42,5 +42,5 @@ public interface AtrClientFactory {
      * @param jwtCache the reference for caching JWT across clients
      * @return the ATR client
      */
-    AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<String> jwtCache);
+    AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache);
 }

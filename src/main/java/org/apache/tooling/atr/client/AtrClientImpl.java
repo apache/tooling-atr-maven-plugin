@@ -27,6 +27,7 @@ import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.concurrent.atomic.AtomicReference;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,6 +41,12 @@ import org.slf4j.LoggerFactory;
  */
 class AtrClientImpl implements AtrClient {
 
+    /**
+     * Validity of the JWT created from a PAT, as documented by ATR,
+     * used when ATR does not return the expiry time.
+     */
+    private static final long PAT_JWT_TTL_SECONDS = 30 * 60;
+
     private final Logger logger = LoggerFactory.getLogger(AtrClientImpl.class);
 
     private final URL baseUrl;
@@ -48,7 +55,7 @@ class AtrClientImpl implements AtrClient {
 
     private final String pat;
 
-    private final AtomicReference<String> jwtCache;
+    private final AtomicReference<Jwt> jwtCache;
 
     private final ObjectMapper objectMapper;
 
@@ -58,7 +65,7 @@ class AtrClientImpl implements AtrClient {
      * @param baseUrl the base URL of the ATR server
      * @param jwtCache the reference for caching JWT across goals
      */
-    AtrClientImpl(URL baseUrl, String username, String pat, AtomicReference<String> jwtCache) {
+    AtrClientImpl(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
         this.baseUrl = baseUrl;
         this.username = username;
         this.pat = pat;
@@ -67,15 +74,19 @@ class AtrClientImpl implements AtrClient {
     }
 
     /**
-     * Create a JWT from the PAT, using cached JWT if available.
+     * Create a JWT from the PAT, using cached JWT if available and not about to expire.
      *
      * @throws AtrClientException if JWT creation fails
      */
     private void ensureJwt() throws AtrClientException {
-        if (jwtCache.get() != null) {
+        Jwt jwt = jwtCache.get();
+        if (jwt != null && jwt.isValid()) {
             logger.debug("Using cached JWT");
             return;
         }
+
+        // the JWT create request must not carry the previous JWT
+        jwtCache.set(null);
 
         if (username == null || pat == null) {
             throw new AtrClientException(
@@ -86,13 +97,19 @@ class AtrClientImpl implements AtrClient {
             // Create JWT request
             JwtCreateRequest request = new JwtCreateRequest(username, pat);
 
+            // expiry is counted from before the request, so it is not later than on the ATR side
+            long expires = Instant.now().getEpochSecond() + PAT_JWT_TTL_SECONDS;
+
             // Execute POST request
             JwtCreateResponse jwtCreateResponse = executePost("api/jwt/create", request, JwtCreateResponse.class);
-            String jwt = jwtCreateResponse.getJwt();
             logger.debug("JWT created successfully");
 
+            if (jwtCreateResponse.getExpires() != null) {
+                expires = jwtCreateResponse.getExpires();
+            }
+
             // Cache JWT for reuse across goals
-            jwtCache.set(jwt);
+            jwtCache.set(new Jwt(jwtCreateResponse.getJwt(), expires));
         } catch (IOException e) {
             throw new AtrClientException("Failed to create JWT from PAT", e);
         }
@@ -203,15 +220,20 @@ class AtrClientImpl implements AtrClient {
         }
     }
 
+    private void setAuthorization(HttpURLConnection conn) {
+        Jwt jwt = jwtCache.get();
+        if (jwt != null) {
+            conn.setRequestProperty("Authorization", "Bearer " + jwt.getToken());
+        }
+    }
+
     private <T> T executeGet(String url, Class<T> responseClass) throws IOException, AtrClientException {
 
         // Create connection
         URL uploadUrl = new URL(baseUrl, url);
         HttpURLConnection conn = (HttpURLConnection) uploadUrl.openConnection();
         conn.setRequestMethod("GET");
-        if (jwtCache.get() != null) {
-            conn.setRequestProperty("Authorization", "Bearer " + jwtCache.get());
-        }
+        setAuthorization(conn);
 
         // Check response
         int responseCode = conn.getResponseCode();
@@ -231,9 +253,7 @@ class AtrClientImpl implements AtrClient {
         HttpURLConnection conn = (HttpURLConnection) uploadUrl.openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/json");
-        if (jwtCache.get() != null) {
-            conn.setRequestProperty("Authorization", "Bearer " + jwtCache.get());
-        }
+        setAuthorization(conn);
         conn.setDoOutput(true);
 
         // Send request
@@ -252,9 +272,7 @@ class AtrClientImpl implements AtrClient {
         HttpURLConnection conn = (HttpURLConnection) uploadUrl.openConnection();
         conn.setRequestMethod("POST");
         conn.setRequestProperty("Content-Type", "application/octet-stream");
-        if (jwtCache.get() != null) {
-            conn.setRequestProperty("Authorization", "Bearer " + jwtCache.get());
-        }
+        setAuthorization(conn);
         conn.setDoOutput(true);
         // Stream the file instead of buffering it in memory
         conn.setFixedLengthStreamingMode(Files.size(file));

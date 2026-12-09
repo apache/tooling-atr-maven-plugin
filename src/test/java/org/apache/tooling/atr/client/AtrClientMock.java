@@ -34,13 +34,13 @@ class AtrClientMock implements AtrClient {
 
     private final Logger logger = LoggerFactory.getLogger(AtrClientMock.class);
 
-    public AtrClientMock(URL baseUrl, String username, String pat, AtomicReference<String> jwtCache) {
-        String jwtCacheValue = jwtCache.get();
+    public AtrClientMock(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
+        Jwt jwtCacheValue = jwtCache.get();
         if (jwtCacheValue != null) {
-            logger.info("[Mock ATR client] using cached JWT: {}", jwtCacheValue);
+            logger.info("[Mock ATR client] using cached JWT: {}", jwtCacheValue.getToken());
         } else {
             logger.info("[Mock ATR client] creating new JWT for username: {}", username);
-            jwtCache.set("mock-jwt-" + username);
+            jwtCache.set(new Jwt("mock-jwt-" + username, Long.MAX_VALUE));
         }
 
         logger.info("[Mock ATR client] created base URL: {}, username: {}, pat: {}", baseUrl, username, pat);

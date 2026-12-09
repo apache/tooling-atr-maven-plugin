@@ -37,7 +37,7 @@ public class AtrClientFactoryImpl implements AtrClientFactory {
     }
 
     @Override
-    public AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<String> jwtCache) {
+    public AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
         return new AtrClientImpl(baseUrl, username, pat, jwtCache);
     }
 }
