@@ -22,7 +22,6 @@ import javax.inject.Named;
 import javax.inject.Singleton;
 
 import java.net.URL;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -48,7 +47,7 @@ class AtrClientFactoryMock implements AtrClientFactory {
     }
 
     @Override
-    public AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
+    public AtrClient createAtrClient(URL baseUrl, String username, String pat, JwtCache jwtCache) {
         return new AtrClientMock(baseUrl, username, pat, jwtCache);
     }
 }

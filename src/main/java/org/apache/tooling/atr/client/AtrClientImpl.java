@@ -28,7 +28,6 @@ import java.net.URLEncoder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.concurrent.atomic.AtomicReference;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
@@ -55,7 +54,7 @@ class AtrClientImpl implements AtrClient {
 
     private final String pat;
 
-    private final AtomicReference<Jwt> jwtCache;
+    private final JwtCache jwtCache;
 
     private final ObjectMapper objectMapper;
 
@@ -63,9 +62,9 @@ class AtrClientImpl implements AtrClient {
      * Create a new ATR client.
      *
      * @param baseUrl the base URL of the ATR server
-     * @param jwtCache the reference for caching JWT across goals
+     * @param jwtCache the cache of the JWT shared across goals
      */
-    AtrClientImpl(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
+    AtrClientImpl(URL baseUrl, String username, String pat, JwtCache jwtCache) {
         this.baseUrl = baseUrl;
         this.username = username;
         this.pat = pat;
@@ -79,8 +78,7 @@ class AtrClientImpl implements AtrClient {
      * @throws AtrClientException if JWT creation fails
      */
     private void ensureJwt() throws AtrClientException {
-        Jwt jwt = jwtCache.get();
-        if (jwt != null && jwt.isValid()) {
+        if (jwtCache.get().filter(Jwt::isValid).isPresent()) {
             logger.debug("Using cached JWT");
             return;
         }
@@ -221,10 +219,7 @@ class AtrClientImpl implements AtrClient {
     }
 
     private void setAuthorization(HttpURLConnection conn) {
-        Jwt jwt = jwtCache.get();
-        if (jwt != null) {
-            conn.setRequestProperty("Authorization", "Bearer " + jwt.getToken());
-        }
+        jwtCache.get().ifPresent(jwt -> conn.setRequestProperty("Authorization", "Bearer " + jwt.getToken()));
     }
 
     private <T> T executeGet(String url, Class<T> responseClass) throws IOException, AtrClientException {

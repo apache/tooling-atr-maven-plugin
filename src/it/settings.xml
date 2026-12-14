@@ -31,6 +31,10 @@ under the License.
       <activation>
         <activeByDefault>true</activeByDefault>
       </activation>
+      <properties>
+        <!-- don't share the JWT of the mock ATR client between ITs and runs -->
+        <atr.jwtCache>false</atr.jwtCache>
+      </properties>
       <repositories>
         <repository>
           <id>local.central</id>

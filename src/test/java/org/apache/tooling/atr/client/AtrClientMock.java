@@ -20,7 +20,7 @@ package org.apache.tooling.atr.client;
 
 import java.net.URL;
 import java.nio.file.Path;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -34,10 +34,12 @@ class AtrClientMock implements AtrClient {
 
     private final Logger logger = LoggerFactory.getLogger(AtrClientMock.class);
 
-    public AtrClientMock(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
-        Jwt jwtCacheValue = jwtCache.get();
-        if (jwtCacheValue != null) {
-            logger.info("[Mock ATR client] using cached JWT: {}", jwtCacheValue.getToken());
+    public AtrClientMock(URL baseUrl, String username, String pat, JwtCache jwtCache) {
+        Optional<Jwt> jwtCacheValue = jwtCache.get();
+        if (jwtCacheValue.isPresent()) {
+            logger.info(
+                    "[Mock ATR client] using cached JWT: {}",
+                    jwtCacheValue.get().getToken());
         } else {
             logger.info("[Mock ATR client] creating new JWT for username: {}", username);
             jwtCache.set(new Jwt("mock-jwt-" + username, Long.MAX_VALUE));

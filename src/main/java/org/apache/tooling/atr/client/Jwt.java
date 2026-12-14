@@ -20,9 +20,13 @@ package org.apache.tooling.atr.client;
 
 import java.time.Instant;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
+
 /**
  * ATR JWT with its expiry time.
  */
+@JsonIgnoreProperties(ignoreUnknown = true)
 public final class Jwt {
 
     /**
@@ -30,9 +34,16 @@ public final class Jwt {
      */
     private static final long EXPIRY_MARGIN_SECONDS = 30;
 
-    private final String token;
+    @JsonProperty("token")
+    private String token;
 
-    private final long expires;
+    @JsonProperty("expires")
+    private long expires;
+
+    /**
+     * Used by Jackson to read the JWT from the cache file.
+     */
+    private Jwt() {}
 
     /**
      * @param token the JWT

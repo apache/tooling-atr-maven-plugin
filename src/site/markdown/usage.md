@@ -39,6 +39,18 @@ The username should be your ASF user ID and the password should be your Personal
 
 For security, you should encrypt your password using [Maven's password encryption](https://maven.apache.org/guides/mini/guide-encryption.html).
 
+### JWT Cache
+
+The plugin exchanges the PAT for a JWT, which is valid for a limited time, and ATR limits how many JWTs can be created.
+The JWT is reused by all goals in a Maven run, and is also stored in a file,
+so that next Maven runs can reuse it until it expires.
+
+By default, the file is `atr-jwt-<user name>.json` in the temporary directory (`java.io.tmpdir`).
+It is readable only by its owner, a file with other owner or permissions is ignored.
+
+- `-Datr.jwtCacheFile=<path>` changes the location of the file
+- `-Datr.jwtCache=false` disables the file, a new JWT is created in each Maven run
+
 ## Basic Upload
 
 To upload release artifacts to ATR:
