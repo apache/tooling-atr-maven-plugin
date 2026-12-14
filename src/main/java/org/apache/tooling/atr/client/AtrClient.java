@@ -110,12 +110,18 @@ public interface AtrClient {
         @JsonProperty("jwt")
         private String jwt;
 
+        @JsonProperty("expires")
+        private Long expires;
+
         public String getJwt() {
             return jwt;
         }
 
-        public void setJwt(String jwt) {
-            this.jwt = jwt;
+        /**
+         * @return the expiry time in epoch seconds, or {@code null} if not returned by ATR
+         */
+        public Long getExpires() {
+            return expires;
         }
     }
 
