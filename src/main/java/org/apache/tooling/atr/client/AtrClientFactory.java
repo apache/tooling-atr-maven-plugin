@@ -19,7 +19,6 @@
 package org.apache.tooling.atr.client;
 
 import java.net.URL;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Factory for creating ATR clients.
@@ -39,8 +38,8 @@ public interface AtrClientFactory {
      * @param baseUrl the base URL of the ATR server
      * @param username the ASF user ID
      * @param pat the ATR Personal Access Token (PAT)
-     * @param jwtCache the reference for caching JWT across clients
+     * @param jwtCache the cache of the JWT shared across goals
      * @return the ATR client
      */
-    AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache);
+    AtrClient createAtrClient(URL baseUrl, String username, String pat, JwtCache jwtCache);
 }

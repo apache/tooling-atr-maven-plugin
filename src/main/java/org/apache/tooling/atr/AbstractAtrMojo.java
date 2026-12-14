@@ -19,6 +19,8 @@
 package org.apache.tooling.atr;
 
 import java.net.URL;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -85,6 +87,28 @@ public abstract class AbstractAtrMojo extends AbstractMojo {
     protected String serverId;
 
     /**
+     * Cache the JWT created from the PAT in a file, to reuse it across Maven runs until it expires.
+     * <p>
+     * ATR limits the number of JWTs created from a PAT, so without the file each Maven run creates a new one.
+     *
+     * @since 1.0.0-beta-2
+     */
+    @Parameter(property = "atr.jwtCache", defaultValue = "true")
+    protected boolean jwtCache;
+
+    /**
+     * The file to cache the JWT in, when {@link #jwtCache} is enabled.
+     * <p>
+     * The default is <code>atr-jwt-${user.name}.json</code> in the temporary directory
+     * (<code>${java.io.tmpdir}</code>). The file is readable only by its owner,
+     * a file with other owner or permissions is ignored.
+     *
+     * @since 1.0.0-beta-2
+     */
+    @Parameter(property = "atr.jwtCacheFile")
+    protected Path jwtCacheFile;
+
+    /**
      * If set to true, the plugin will only execute in the execution root directory (typically the top-level
      * directory of a multi-module build). This prevents the plugin from running multiple times in child modules.
      *
@@ -136,7 +160,21 @@ public abstract class AbstractAtrMojo extends AbstractMojo {
      * @return the ATR client
      */
     protected AtrClient createAtrClient() {
-        return atrClientProvider.createAtrClient(url, serverId);
+        return atrClientProvider.createAtrClient(url, serverId, getJwtCacheFile());
+    }
+
+    /**
+     * @return the file to cache the JWT in, or {@code null} if the JWT cache file is disabled
+     */
+    private Path getJwtCacheFile() {
+        if (!jwtCache) {
+            return null;
+        }
+        if (jwtCacheFile != null) {
+            return jwtCacheFile;
+        }
+        String user = System.getProperty("user.name", "unknown").replaceAll("[^A-Za-z0-9._-]", "_");
+        return Paths.get(System.getProperty("java.io.tmpdir"), "atr-jwt-" + user + ".json");
     }
 
     /**

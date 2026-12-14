@@ -24,7 +24,6 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.Instant;
-import java.util.concurrent.atomic.AtomicReference;
 
 import com.github.tomakehurst.wiremock.junit5.WireMockRuntimeInfo;
 import com.github.tomakehurst.wiremock.junit5.WireMockTest;
@@ -60,7 +59,7 @@ class AtrClientImplTest {
 
     @BeforeEach
     void setup(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
-        atrClient = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", new AtomicReference<>());
+        atrClient = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", new MemoryJwtCache());
     }
 
     @Test
@@ -101,7 +100,7 @@ class AtrClientImplTest {
     void missingCredentialsShouldThrowException(String username, String pat, WireMockRuntimeInfo wmRuntimeInfo)
             throws Exception {
         AtrClient client =
-                new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), username, pat, new AtomicReference<>());
+                new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), username, pat, new MemoryJwtCache());
 
         AtrClientException exception =
                 assertThrows(AtrClientException.class, () -> client.getRelease("test-project", "1.0.0"));
@@ -412,16 +411,16 @@ class AtrClientImplTest {
     void patJwtShouldExpireAfter30Minutes(WireMockRuntimeInfo wmRuntimeInfo) throws Exception {
         stubForJwtCreate();
         stubForReleaseCreate();
-        AtomicReference<Jwt> jwtCache = new AtomicReference<>();
+        JwtCache jwtCache = new MemoryJwtCache();
         AtrClient client = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", jwtCache);
 
         long before = Instant.now().getEpochSecond();
         client.createRelease("test-project", "1.0.0");
         long after = Instant.now().getEpochSecond();
 
-        assertEquals("test-jwt", jwtCache.get().getToken());
-        assertTrue(jwtCache.get().getExpires() >= before + 30 * 60);
-        assertTrue(jwtCache.get().getExpires() <= after + 30 * 60);
+        assertEquals("test-jwt", jwtCache.get().get().getToken());
+        assertTrue(jwtCache.get().get().getExpires() >= before + 30 * 60);
+        assertTrue(jwtCache.get().get().getExpires() <= after + 30 * 60);
     }
 
     @Test
@@ -432,13 +431,13 @@ class AtrClientImplTest {
                         .withHeader("Content-Type", "application/json")
                         .withBody("{\"asfuid\":\"user\",\"jwt\":\"test-jwt\",\"expires\":" + expires + "}")));
         stubForReleaseCreate();
-        AtomicReference<Jwt> jwtCache = new AtomicReference<>();
+        JwtCache jwtCache = new MemoryJwtCache();
         AtrClient client = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", jwtCache);
 
         client.createRelease("test-project", "1.0.0");
 
-        assertEquals("test-jwt", jwtCache.get().getToken());
-        assertEquals(expires, jwtCache.get().getExpires());
+        assertEquals("test-jwt", jwtCache.get().get().getToken());
+        assertEquals(expires, jwtCache.get().get().getExpires());
     }
 
     @Test
@@ -446,8 +445,7 @@ class AtrClientImplTest {
         stubForJwtCreate();
         stubForReleaseCreate();
         // JWT cached by a previous goal, about to expire
-        AtomicReference<Jwt> jwtCache =
-                new AtomicReference<>(new Jwt("old-jwt", Instant.now().getEpochSecond() + 10));
+        JwtCache jwtCache = jwtCache(new Jwt("old-jwt", Instant.now().getEpochSecond() + 10));
         AtrClient client = new AtrClientImpl(new URL(wmRuntimeInfo.getHttpBaseUrl()), "user", "pat", jwtCache);
 
         client.createRelease("test-project", "1.0.0");
@@ -457,7 +455,13 @@ class AtrClientImplTest {
                 1,
                 postRequestedFor(urlEqualTo("/api/release/create"))
                         .withHeader("Authorization", equalTo("Bearer test-jwt")));
-        assertEquals("test-jwt", jwtCache.get().getToken());
+        assertEquals("test-jwt", jwtCache.get().get().getToken());
+    }
+
+    private static JwtCache jwtCache(Jwt jwt) {
+        JwtCache jwtCache = new MemoryJwtCache();
+        jwtCache.set(jwt);
+        return jwtCache;
     }
 
     private void stubForReleaseCreate() {

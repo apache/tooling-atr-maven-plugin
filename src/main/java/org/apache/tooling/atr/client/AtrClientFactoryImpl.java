@@ -22,7 +22,6 @@ import javax.inject.Named;
 import javax.inject.Singleton;
 
 import java.net.URL;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Factory for creating ATR clients.
@@ -37,7 +36,7 @@ public class AtrClientFactoryImpl implements AtrClientFactory {
     }
 
     @Override
-    public AtrClient createAtrClient(URL baseUrl, String username, String pat, AtomicReference<Jwt> jwtCache) {
+    public AtrClient createAtrClient(URL baseUrl, String username, String pat, JwtCache jwtCache) {
         return new AtrClientImpl(baseUrl, username, pat, jwtCache);
     }
 }

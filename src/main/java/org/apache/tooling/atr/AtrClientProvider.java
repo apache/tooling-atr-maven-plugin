@@ -24,9 +24,9 @@ import javax.inject.Provider;
 import javax.inject.Singleton;
 
 import java.net.URL;
+import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.maven.execution.MavenSession;
 import org.apache.maven.settings.Server;
@@ -35,13 +35,13 @@ import org.apache.maven.settings.crypto.SettingsDecrypter;
 import org.apache.maven.settings.crypto.SettingsDecryptionResult;
 import org.apache.tooling.atr.client.AtrClient;
 import org.apache.tooling.atr.client.AtrClientFactory;
-import org.apache.tooling.atr.client.Jwt;
+import org.apache.tooling.atr.client.JwtCache;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * Provides ATR clients configured from the Maven session: credentials are taken from settings.xml
- * and the JWT is cached in the repository session.
+ * and the JWT is cached in the repository session and optionally in a file.
  */
 @Named
 @Singleton
@@ -75,21 +75,23 @@ class AtrClientProvider {
      * <p>
      * Credentials are taken from the server in settings.xml. If the server or its credentials are missing,
      * the client is created without them and will report the error when authentication is required.
+     * <p>
+     * The JWT is cached in the Maven session, and in the given file to reuse it across Maven runs.
      *
      * @param baseUrl the base URL of the ATR server
      * @param serverId the server ID from settings.xml containing the credentials for the ATR server
+     * @param jwtCacheFile the file to cache the JWT in, or {@code null} to cache it only in the Maven session
      * @return the ATR client
      */
-    @SuppressWarnings("unchecked")
-    AtrClient createAtrClient(URL baseUrl, String serverId) {
+    AtrClient createAtrClient(URL baseUrl, String serverId, Path jwtCacheFile) {
         MavenSession session = mavenSessionProvider.get();
-        // retrieve the JWT from the session cache if it exists, otherwise create a new cache entry
-        AtomicReference<Jwt> jwtCache = (AtomicReference<Jwt>) session.getRepositorySession()
-                .getData()
-                .computeIfAbsent(dataKey(baseUrl, serverId), AtomicReference::new);
         Server server = getServer(session, serverId);
         String username = server != null ? server.getUsername() : null;
         String pat = server != null ? server.getPassword() : null;
+        // retrieve the JWT cache from the session if it exists, otherwise create a new one
+        JwtCache jwtCache = (JwtCache) session.getRepositorySession()
+                .getData()
+                .computeIfAbsent(dataKey(baseUrl, serverId), () -> JwtCache.create(jwtCacheFile, baseUrl, username));
         return atrClientFactory.createAtrClient(baseUrl, username, pat, jwtCache);
     }
 
