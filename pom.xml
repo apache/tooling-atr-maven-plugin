@@ -103,7 +103,7 @@ under the License.
 
     <minimalJavaBuildVersion>17</minimalJavaBuildVersion>
 
-    <version.maven-shared-resources>6</version.maven-shared-resources>
+    <version.maven-shared-resources>7</version.maven-shared-resources>
     <version.spotless-maven-plugin>3.12.0</version.spotless-maven-plugin>
     <version.palantirJavaFormat>2.103.0</version.palantirJavaFormat>
     <version.slf4j>1.7.36</version.slf4j>
